@@ -2132,10 +2132,30 @@ function renderSelbar(show) {
     </div>`;
 }
 function setSelecting(on, firstId) {
+  // L'affichage change (les cases « ＋ Ajouter » disparaissent ou reviennent) :
+  // on garde l'élément touché au même endroit de l'écran, bien visible.
+  const anchorId = firstId || [...state.selected][0] || null;
+  const find = () => anchorId && document.querySelector(`.irow[data-id="${CSS.escape(anchorId)}"]`);
+  const before = find()?.getBoundingClientRect().top;
   state.selecting = on;
   state.selected.clear();
   if (on && firstId) state.selected.add(firstId);
   render();
+  // on mesure une fois la barre de sélection affichée
+  requestAnimationFrame(() => requestAnimationFrame(() => keepInView(find(), before, on)));
+}
+function keepInView(el, before, on) {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const topBar = (document.querySelector('#composer:not([hidden])')?.getBoundingClientRect().bottom || 0) + 12;
+  const sb = document.querySelector('#selbar:not([hidden])');
+  // assez de place en bas pour pouvoir remonter les derniers éléments au-dessus de la barre
+  const bodyEl = document.getElementById('body'); if (bodyEl) bodyEl.style.paddingBottom = on && sb ? (sb.offsetHeight + 40) + 'px' : '';
+  const bottomBar = (on && sb ? window.innerHeight - sb.offsetHeight : window.innerHeight) - 12;
+  let target = before != null ? before : r.top;
+  // si l'élément tomberait sous une barre, on le centre dans l'espace libre
+  if (target < topBar || target + r.height > bottomBar) target = topBar + Math.max(0, (bottomBar - topBar - r.height) / 2);
+  window.scrollBy({ top: r.top - target, behavior: 'instant' });
 }
 function selectedItems() { return [...state.selected].map(id => state.items.find(i => i.id === id)).filter(Boolean); }
 function bulkSetSection(secId) {
@@ -4896,7 +4916,7 @@ document.addEventListener('click', e => {
 
 // ================== Mise à jour automatique ==================
 // L'iPhone garde souvent l'ancienne page en mémoire : on vérifie s'il existe une version plus récente et on recharge.
-const APP_VERSION = '20 nov. 18 h 30';
+const APP_VERSION = '26 nov. 16 h 00';
 let updChecking = false, updLast = 0;
 async function checkUpdate() {
   if (updChecking || Date.now() - updLast < 60 * 1000 || !navigator.onLine) return;
